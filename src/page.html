@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>FireRed with cheats</title>
+<link rel="icon" href="data:,">
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #16181d; --panel: #20242b; --line: #3a414c;
+    --text: #eceef1; --muted: #a9b1bd; --accent: #ff8552; --on-accent: #23100a; --bad: #ffb4a6;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 system-ui, sans-serif; }
+  main { max-width: 60rem; margin: 0 auto; padding: 2rem 1rem 3rem; }
+  h1 { font-size: 1.75rem; line-height: 1.2; margin: 0 0 .5rem; }
+  h2 { font-size: 1.1rem; margin: 2rem 0 .5rem; }
+  p { margin: 0 0 1rem; max-width: 65ch; }
+  .muted { color: var(--muted); }
+  ul { margin: 0; padding-left: 1.2rem; }
+  li { margin: .25rem 0; max-width: 65ch; }
+
+  #setup { background: var(--panel); border: 1px dashed var(--line); border-radius: 12px; padding: 1.5rem; margin-top: 1.5rem; }
+  #setup.drag { border-color: var(--accent); }
+  #setup p:last-child { margin-bottom: 0; }
+  .row { display: flex; flex-wrap: wrap; gap: .75rem; margin-bottom: 1rem; }
+  button { font: inherit; font-weight: 600; min-height: 44px; padding: .5rem 1.25rem; border-radius: 8px; border: 1px solid var(--line); background: transparent; color: var(--text); cursor: pointer; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  button:hover { filter: brightness(1.1); }
+  button:focus-visible { outline: 3px solid var(--text); outline-offset: 2px; }
+  #error { color: var(--bad); }
+
+  #stage { width: min(100%, calc((100vh - 9rem) * 1.5)); min-width: min(100%, 300px); aspect-ratio: 3 / 2; margin: 1.5rem auto 0; }
+  #player { width: 100%; height: 100%; }
+
+  dl { display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: .5rem 1rem; margin: 0 0 1rem; }
+  dl div { display: flex; gap: .6rem; align-items: baseline; }
+  dt { order: 2; color: var(--muted); }
+  dd { margin: 0; }
+  kbd { font: 600 .85rem ui-monospace, monospace; border: 1px solid var(--line); border-radius: 5px; padding: .1rem .45rem; background: var(--panel); }
+
+  /* On a phone held upright, the picture sits on top and the touch buttons go below it. */
+  @media (pointer: coarse) and (orientation: portrait) {
+    body.playing main { padding-top: 0; }
+    body.playing header { display: none; }
+    body.playing #stage { width: 100%; height: 100vh; height: 100dvh; aspect-ratio: auto; margin-top: 0; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>FireRed with cheats</h1>
+    <p class="muted">Adds the cheats to your own copy of the game and runs it in this browser.</p>
+  </header>
+
+  <section id="setup" aria-label="Game file">
+    <p id="status" role="status">Loading…</p>
+    <p id="error" role="alert" hidden></p>
+    <div class="row">
+      <button id="play" class="primary" hidden>Play</button>
+      <button id="choose" hidden>Choose game file</button>
+      <button id="forget" hidden>Remove game from browser</button>
+    </div>
+    <input id="file" type="file" hidden>
+    <p class="muted">You need an original FireRed file: the USA version, 1.0, ending in .gba. It stays on this device and is never uploaded.</p>
+  </section>
+
+  <div id="stage" hidden><div id="player"></div></div>
+
+  <h2>Controls</h2>
+  <dl>
+    <div><dt>Move</dt><dd><kbd>Arrows</kbd></dd></div>
+    <div><dt>A</dt><dd><kbd>Z</kbd></dd></div>
+    <div><dt>B</dt><dd><kbd>X</kbd></dd></div>
+    <div><dt>Start</dt><dd><kbd>Enter</kbd></dd></div>
+    <div><dt>Select</dt><dd><kbd>V</kbd></dd></div>
+    <div><dt>L</dt><dd><kbd>Q</kbd></dd></div>
+    <div><dt>R</dt><dd><kbd>E</kbd></dd></div>
+  </dl>
+  <p class="muted">Phones get on-screen buttons, and game controllers work too. Change keys or speed the game up from the bar at the bottom of the game, or the menu button on phones.</p>
+
+  <h2>Saving</h2>
+  <p>Save from the game's own Start menu, then wait 10 seconds before closing the page. The save is kept in this browser, so clearing site data deletes it. Use “Export Save File” in the game bar to keep a backup.</p>
+
+  <h2>Cheats included</h2>
+  <ul>
+    <li>Catch Pokémon that belong to other trainers.</li>
+    <li>Every ball always catches, at any HP.</li>
+    <li>The bag refills to 99 Rare Candies each time you open it.</li>
+    <li>After you pick a starter, the two aides near the entrance of Oak's lab give you the other nine Kanto, Johto and Hoenn starters.</li>
+    <li>Johto and Hoenn Pokémon can evolve before you have the National Dex.</li>
+  </ul>
+
+  <p class="muted" style="margin-top:2rem">Runs on <a href="https://github.com/EmulatorJS/EmulatorJS" style="color:inherit">EmulatorJS</a> and mGBA. Not affiliated with Nintendo, and no game files are included.</p>
+</main>
+
+<!-- ASSETS -->
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+
+function asset(name) {
+  const text = document.querySelector(`[data-asset="${name}"]`).textContent;
+  return Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
+}
+
+/* ---------- UPS patching ---------- */
+
+const CRC_TABLE = Uint32Array.from({ length: 256 }, (_, n) => {
+  for (let k = 0; k < 8; k++) n = n & 1 ? (n >>> 1) ^ 0xedb88320 : n >>> 1;
+  return n;
+});
+function crc32(bytes) {
+  let c = 0xffffffff;
+  for (let i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]) & 0xff] ^ (c >>> 8);
+  return ~c >>> 0;
+}
+
+function parseUps(bytes) {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.length);
+  const end = bytes.length - 12;
+  let pos = 4;
+  const number = () => {
+    let value = 0, scale = 1;
+    for (;;) {
+      const b = bytes[pos++];
+      value += (b & 0x7f) * scale;
+      if (b & 0x80) return value;
+      scale *= 128;
+      value += scale;
+    }
+  };
+  const inputSize = number(), outputSize = number();
+  return {
+    inputSize, outputSize,
+    inputCrc: view.getUint32(end, true),
+    outputCrc: view.getUint32(end + 4, true),
+    apply(input) {
+      const out = new Uint8Array(outputSize);
+      out.set(input.subarray(0, outputSize));
+      let at = 0;
+      while (pos < end) {
+        at += number();
+        while (bytes[pos]) out[at++] ^= bytes[pos++];
+        pos++; at++;
+      }
+      return out;
+    },
+  };
+}
+
+// Returns the patched game, or throws an Error whose message is shown to the player.
+function makeGame(rom) {
+  const ups = parseUps(asset("patch"));
+  const crc = crc32(rom);
+  if (rom.length === ups.outputSize && crc === ups.outputCrc) return rom; // already has these cheats
+  if (rom.length !== ups.inputSize || crc !== ups.inputCrc) throw new Error(explainMismatch(rom));
+  const game = ups.apply(rom);
+  if (crc32(game) !== ups.outputCrc) throw new Error("Adding the cheats failed. Reload the page and try again.");
+  return game;
+}
+
+function explainMismatch(rom) {
+  if (rom[0] === 0x50 && rom[1] === 0x4b) return "That is a zip file. Unzip it first, then choose the .gba file inside.";
+  if (rom.length < 0xc0 || rom[0xb2] !== 0x96) return "That is not a Game Boy Advance game. Choose your FireRed .gba file.";
+  const code = String.fromCharCode(...rom.subarray(0xac, 0xb0));
+  if (code !== "BPRE") return "That is a different game. The cheats only work with the USA version of FireRed.";
+  if (rom[0xbc] !== 0) return "That is FireRed USA 1.1. The cheats only work with version 1.0.";
+  return "That FireRed file has been changed, perhaps by another patch. Choose the original, unpatched file.";
+}
+
+/* ---------- The game file, remembered in this browser only ---------- */
+
+function store(mode, run) {
+  return new Promise((resolve, reject) => {
+    const open = indexedDB.open("firered-cheats", 1);
+    open.onupgradeneeded = () => open.result.createObjectStore("files");
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const tx = open.result.transaction("files", mode);
+      const request = run(tx.objectStore("files"));
+      tx.oncomplete = () => { open.result.close(); resolve(request.result); };
+      tx.onerror = tx.onabort = () => { open.result.close(); reject(tx.error); };
+    };
+  });
+}
+
+/* ---------- Page ---------- */
+
+let game = null;
+
+function show(status, error) {
+  $("status").textContent = status;
+  $("error").textContent = error || "";
+  $("error").hidden = !error;
+  $("play").hidden = !game;
+  $("choose").hidden = false;
+  $("choose").textContent = game ? "Choose another file" : "Choose game file";
+  $("choose").classList.toggle("primary", !game);
+}
+
+async function useFile(file) {
+  if (!file) return;
+  let rom;
+  try {
+    // 32 MB is the largest a GBA game can be, so don't read anything bigger.
+    if (file.size > 32 * 1024 * 1024) throw new Error("That file is too big to be a Game Boy Advance game. Choose your FireRed .gba file.");
+    rom = new Uint8Array(await file.arrayBuffer());
+    game = makeGame(rom);
+  } catch (e) {
+    show(game ? "Your earlier game file is still ready to play." : "Choose your FireRed file to start.", e.message);
+    return;
+  }
+  let kept = true;
+  try { await store("readwrite", (s) => s.put(rom, "rom")); } catch { kept = false; }
+  $("forget").hidden = !kept;
+  show(kept ? "The cheats are in. This browser will remember the game for next time."
+            : "The cheats are in. This browser can't store the game, so you'll choose it again next time.");
+  $("play").focus();
+}
+
+function play() {
+  $("setup").hidden = true;
+  $("stage").hidden = false;
+  document.body.classList.add("playing");
+
+  const url = (name, type) => URL.createObjectURL(new Blob([asset(name)], { type }));
+  Object.assign(window, {
+    EJS_player: "#player",
+    EJS_core: "mgba",
+    EJS_gameUrl: game,
+    EJS_gameName: "FireRed with cheats", // also names the save file: changing it orphans saves
+    EJS_gameID: 1,
+    EJS_pathtodata: "./",
+    EJS_paths: {
+      "emulator.min.js": url("emulator.min.js", "text/javascript"),
+      "emulator.min.css": url("emulator.min.css", "text/css"),
+      "extract7z.js": url("extract7z.js", "text/javascript"),
+      "mgba-legacy-wasm.data": url("mgba-legacy-wasm.data", "application/octet-stream"),
+      "mgba.json": URL.createObjectURL(new Blob(["{}"])),
+    },
+    EJS_startOnLoaded: true,
+    EJS_color: "#ff8552",
+    EJS_backgroundColor: "#000",
+    EJS_disableAutoLang: false, // false means "don't fetch a translation"
+    EJS_defaultOptions: { "save-state-location": "browser" },
+    EJS_hideSettings: ["webgl2Enabled"], // only the WebGL 1 core is bundled
+    EJS_Buttons: { cheat: false, netplay: false },
+    EJS_onGameStart: keepSaves,
+  });
+  const script = document.createElement("script");
+  script.src = url("loader.js", "text/javascript");
+  document.body.append(script);
+}
+
+// The emulator writes the cartridge save to browser storage only every few minutes. Do it sooner.
+function keepSaves() {
+  const flush = () => window.EJS_emulator.gameManager.saveSaveFiles();
+  setInterval(flush, 5000);
+  document.addEventListener("visibilitychange", () => { if (document.hidden) flush(); });
+}
+
+$("play").onclick = play;
+$("choose").onclick = () => $("file").click();
+$("file").onchange = (e) => { useFile(e.target.files[0]); e.target.value = ""; };
+$("forget").onclick = async () => {
+  await store("readwrite", (s) => s.delete("rom"));
+  game = null;
+  $("forget").hidden = true;
+  show("The game file is removed. Your saves are still here.");
+};
+for (const type of ["dragover", "dragleave", "drop"]) {
+  document.addEventListener(type, (e) => {
+    if ($("setup").hidden) return;
+    e.preventDefault();
+    $("setup").classList.toggle("drag", type === "dragover");
+    if (type === "drop") useFile(e.dataTransfer.files[0]);
+  });
+}
+
+(async () => {
+  try {
+    const rom = await store("readonly", (s) => s.get("rom"));
+    if (rom) { game = makeGame(rom); $("forget").hidden = false; }
+  } catch { /* no storage, or the stored file no longer fits: ask for the file again */ }
+  show(game ? "Your game is ready, cheats included." : "Choose your FireRed file, or drop it here.");
+})();
+</script>
+</body>
+</html>

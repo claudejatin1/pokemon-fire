@@ -1,0 +1,10 @@
+# Game files and saves are copyrighted or personal. Never commit them.
+*.gba
+*.gbc
+*.gb
+*.zip
+*.7z
+*.sav
+*.srm
+*.state
+__pycache__/
