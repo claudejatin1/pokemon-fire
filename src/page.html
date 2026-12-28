@@ -83,7 +83,8 @@
   <p class="muted">Phones get on-screen buttons, and game controllers work too. Change keys or speed the game up from the bar at the bottom of the game, or the menu button on phones.</p>
 
   <h2>Saving</h2>
-  <p>Save from the game's own Start menu, then wait 10 seconds before closing the page. The save is kept in this browser, so clearing site data deletes it. Use “Export Save File” in the game bar to keep a backup.</p>
+  <p>Save from the game's own Start menu, then wait 10 seconds before closing the page. The save is kept in this browser, so clearing site data deletes it. Use “Export Save File” in the game bar to keep a backup, and “Import Save File” to bring it back.</p>
+  <p>“Save State” in the game bar is a separate, temporary snapshot. It isn't in the exported file, and it stops working when the cheats are updated.</p>
 
   <h2>Cheats included</h2>
   <ul>
@@ -253,6 +254,8 @@ function play() {
     EJS_defaultOptions: { "save-state-location": "browser" },
     EJS_hideSettings: ["webgl2Enabled"], // only the WebGL 1 core is bundled
     EJS_Buttons: { cheat: false, netplay: false },
+    EJS_onSaveSave: exportSave,
+    EJS_onLoadSave: importSave,
     EJS_onGameStart: () => { keepSaves(); separateStates(); },
   });
   const script = document.createElement("script");
@@ -265,6 +268,49 @@ function keepSaves() {
   const flush = () => window.EJS_emulator.gameManager.saveSaveFiles();
   setInterval(flush, 5000);
   document.addEventListener("visibilitychange", () => { if (document.hidden) flush(); });
+}
+
+/* ---------- Exporting and importing in-game saves ---------- */
+
+const SAVE_SIZE = 0x20000;
+
+// FireRed ends each 4 KB block it has written with this signature. A cartridge that was never saved to has none.
+function hasSave(bytes) {
+  if (!bytes || bytes.length < SAVE_SIZE) return false;
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.length);
+  for (let at = 0xff8; at < SAVE_SIZE; at += 0x1000) {
+    if (view.getUint32(at, true) === 0x08012025) return true;
+  }
+  return false;
+}
+
+function exportSave({ save }) {
+  if (!hasSave(save)) {
+    alert("There is no in-game save to export yet.\n\nOpen the game's Start menu, choose SAVE and wait until it says you saved. Then export again.\n\nThe Save State button is separate and isn't part of this file.");
+    return;
+  }
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(new Blob([save]));
+  link.download = "FireRed with cheats.srm";
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+}
+
+async function importSave() {
+  const emulator = window.EJS_emulator, manager = emulator.gameManager;
+  const file = await emulator.selectFile();
+  const save = new Uint8Array(await file.arrayBuffer());
+  if (!hasSave(save)) {
+    alert("That file has no FireRed save in it, so nothing was changed.\n\nChoose a .srm or .sav file exported after saving from the game's own Start menu.");
+    return;
+  }
+  if (hasSave(manager.getSaveFile()) &&
+      !confirm("This replaces the in-game save in this browser. Continue?")) return;
+  // Some emulators add clock data after the save itself; leave that off.
+  manager.writeFile(manager.getSaveFilePath(), save.slice(0, SAVE_SIZE));
+  manager.loadSaveFiles();
+  manager.restart(); // the game only looks for a save when it starts
+  emulator.displayMessage("Save imported. Choose CONTINUE on the title screen.", 8000);
 }
 
 // A save state is a snapshot of memory, so one made with an older set of cheats can crash a newer one.
