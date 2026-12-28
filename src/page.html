@@ -91,6 +91,7 @@
     <li>Every ball always catches, at any HP.</li>
     <li>The bag refills to 99 Rare Candies each time you open it.</li>
     <li>After you pick a starter, the two aides near the entrance of Oak's lab give you the other nine Kanto, Johto and Hoenn starters.</li>
+    <li>Wild Pokémon are visible on the map. Step on one to battle it; there are no random encounters while walking.</li>
     <li>Johto and Hoenn Pokémon can evolve before you have the National Dex.</li>
   </ul>
 
@@ -250,7 +251,7 @@ function play() {
     EJS_defaultOptions: { "save-state-location": "browser" },
     EJS_hideSettings: ["webgl2Enabled"], // only the WebGL 1 core is bundled
     EJS_Buttons: { cheat: false, netplay: false },
-    EJS_onGameStart: keepSaves,
+    EJS_onGameStart: () => { keepSaves(); separateStates(); },
   });
   const script = document.createElement("script");
   script.src = url("loader.js", "text/javascript");
@@ -262,6 +263,23 @@ function keepSaves() {
   const flush = () => window.EJS_emulator.gameManager.saveSaveFiles();
   setInterval(flush, 5000);
   document.addEventListener("visibilitychange", () => { if (document.hidden) flush(); });
+}
+
+// A save state is a snapshot of memory, so one made with an older set of cheats can crash a newer one.
+// Give each version of the patch its own state. In-game saves carry over and are shared.
+function separateStates() {
+  const emulator = window.EJS_emulator;
+  const states = emulator.storage.states;
+  const version = crc32(asset("patch")).toString(16);
+  emulator.storage.states = {
+    put: (key, state) => states.put(`${version}-${key}`, state),
+    get: async (key) => {
+      const state = await states.get(`${version}-${key}`);
+      if (state) return state;
+      emulator.displayMessage("No save state for this version of the cheats");
+      return new Promise(() => {}); // leaves the running game alone
+    },
+  };
 }
 
 $("play").onclick = play;
